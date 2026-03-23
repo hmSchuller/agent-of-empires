@@ -433,6 +433,20 @@ impl NewSessionDialog {
         self.group = Input::new(group);
     }
 
+    pub fn set_tool(&mut self, tool_name: &str) {
+        if let Some(tool_index) = self
+            .available_tools
+            .iter()
+            .position(|&tool| tool == tool_name)
+        {
+            self.tool_index = tool_index;
+        }
+    }
+
+    pub fn set_yolo(&mut self, yolo: bool) {
+        self.yolo_mode = yolo;
+    }
+
     #[cfg(test)]
     pub fn path_value(&self) -> &str {
         self.path.value()
@@ -446,6 +460,16 @@ impl NewSessionDialog {
     #[cfg(test)]
     pub fn profile_value(&self) -> &str {
         &self.profile
+    }
+
+    #[cfg(test)]
+    pub fn tool_value(&self) -> &str {
+        self.available_tools[self.tool_index]
+    }
+
+    #[cfg(test)]
+    pub fn yolo_value(&self) -> bool {
+        self.yolo_mode
     }
 
     /// Set whether hooks will be executed during session creation
