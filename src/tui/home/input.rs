@@ -537,20 +537,17 @@ impl HomeView {
                     self.update_selected();
                 } else {
                     // Pre-filled new session from selection
-                    let prefill_path = self
+                    let prefill_session = self
                         .selected_session
                         .as_ref()
-                        .and_then(|id| self.get_instance(id))
-                        .map(|inst| {
-                            inst.worktree_info
-                                .as_ref()
-                                .map(|wt| wt.main_repo_path.clone())
-                                .unwrap_or_else(|| inst.project_path.clone())
-                        });
-                    let prefill_group = self
-                        .selected_session
-                        .as_ref()
-                        .and_then(|id| self.get_instance(id))
+                        .and_then(|id| self.get_instance(id));
+                    let prefill_path = prefill_session.map(|inst| {
+                        inst.worktree_info
+                            .as_ref()
+                            .map(|wt| wt.main_repo_path.clone())
+                            .unwrap_or_else(|| inst.project_path.clone())
+                    });
+                    let prefill_group = prefill_session
                         .and_then(|inst| {
                             if inst.group_path.is_empty() {
                                 None
@@ -583,6 +580,10 @@ impl HomeView {
                         }
                         if let Some(group) = prefill_group {
                             dialog.set_group(group);
+                        }
+                        if let Some(inst) = prefill_session {
+                            dialog.set_tool(&inst.tool);
+                            dialog.set_yolo(inst.yolo_mode);
                         }
                         self.new_dialog = Some(dialog);
                     }

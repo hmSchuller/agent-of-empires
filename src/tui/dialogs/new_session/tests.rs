@@ -459,6 +459,73 @@ fn test_tool_selection_left_right() {
 }
 
 #[test]
+fn set_tool_sets_correct_index() {
+    let mut dialog = NewSessionDialog::new_with_tools(
+        vec!["claude", "some_tool", "opencode"],
+        TEST_PATH.to_string(),
+    );
+
+    dialog.set_tool("some_tool");
+
+    assert_eq!(dialog.tool_index, 1);
+}
+
+#[test]
+fn set_tool_case_sensitive_mismatch() {
+    let mut config = Config::default();
+    config.session.default_tool = Some("opencode".to_string());
+    let mut dialog = NewSessionDialog::new_with_config(
+        vec!["claude", "some_tool", "opencode"],
+        TEST_PATH.to_string(),
+        config,
+    );
+
+    dialog.set_tool("OpenCode");
+
+    assert_eq!(dialog.tool_index, 2);
+}
+
+#[test]
+fn set_tool_unknown_keeps_default() {
+    let mut config = Config::default();
+    config.session.default_tool = Some("opencode".to_string());
+    let mut dialog = NewSessionDialog::new_with_config(
+        vec!["claude", "some_tool", "opencode"],
+        TEST_PATH.to_string(),
+        config,
+    );
+
+    dialog.set_tool("nonexistent");
+
+    assert_eq!(dialog.tool_index, 2);
+}
+
+#[test]
+fn set_tool_does_not_change_command_override_or_extra_args() {
+    let mut dialog = NewSessionDialog::new_with_tools(
+        vec!["claude", "some_tool", "opencode"],
+        TEST_PATH.to_string(),
+    );
+    dialog.command_override = Input::new("custom command".to_string());
+    dialog.extra_args = Input::new("--flag value".to_string());
+
+    dialog.set_tool("some_tool");
+
+    assert_eq!(dialog.tool_index, 1);
+    assert_eq!(dialog.command_override.value(), "custom command");
+    assert_eq!(dialog.extra_args.value(), "--flag value");
+}
+
+#[test]
+fn set_yolo_sets_value() {
+    let mut dialog = multi_tool_dialog();
+
+    dialog.set_yolo(true);
+
+    assert!(dialog.yolo_mode);
+}
+
+#[test]
 fn test_tool_selection_space() {
     let mut dialog = multi_tool_dialog();
     dialog.focused_field = 2; // tool field

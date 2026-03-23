@@ -6,6 +6,7 @@ use tempfile::TempDir;
 use tui_input::Input;
 
 use super::{HomeView, ViewMode};
+use crate::session::config::{save_config, Config};
 use crate::session::{Instance, Item, Storage};
 use crate::tmux::AvailableTools;
 use crate::tui::app::Action;
@@ -175,6 +176,35 @@ fn test_n_opens_new_dialog() {
     assert!(env.view.new_dialog.is_none());
     env.view.handle_key(key(KeyCode::Char('n')));
     assert!(env.view.new_dialog.is_some());
+}
+
+#[test]
+#[serial]
+fn test_n_uses_config_default_tool_not_selected_session_tool() {
+    let temp = TempDir::new().unwrap();
+    setup_test_home(&temp);
+
+    let mut config = Config::default();
+    config.session.default_tool = Some("claude".to_string());
+    config.session.yolo_mode_default = false;
+    save_config(&config).unwrap();
+
+    let storage = Storage::new("test").unwrap();
+    let mut inst = Instance::new("work-project", "/tmp/work");
+    inst.tool = "opencode".to_string();
+    inst.yolo_mode = true;
+    storage.save(&[inst]).unwrap();
+
+    let tools = AvailableTools::with_tools(&["claude", "opencode"]);
+    let mut view = HomeView::new(Some("test".to_string()), tools).unwrap();
+    view.cursor = 0;
+    view.update_selected();
+
+    view.handle_key(key(KeyCode::Char('n')));
+
+    let dialog = view.new_dialog.as_ref().expect("n should open dialog");
+    assert_eq!(dialog.tool_value(), "claude");
+    assert!(!dialog.yolo_value());
 }
 
 #[test]
@@ -1951,24 +1981,42 @@ fn test_delete_group_scoped_to_owning_profile() {
 #[test]
 #[serial]
 fn test_shift_n_opens_prefilled_dialog_from_session() {
-    let mut env = create_test_env_with_groups();
-    assert!(env.view.new_dialog.is_none());
+    let temp = TempDir::new().unwrap();
+    setup_test_home(&temp);
+    let storage = Storage::new("test").unwrap();
+
+    let inst1 = Instance::new("ungrouped", "/tmp/u");
+
+    let mut inst2 = Instance::new("work-project", "/tmp/work");
+    inst2.group_path = "work".to_string();
+    inst2.tool = "opencode".to_string();
+    inst2.yolo_mode = true;
+
+    let mut inst3 = Instance::new("personal-project", "/tmp/personal");
+    inst3.group_path = "personal".to_string();
+
+    storage.save(&[inst1, inst2, inst3]).unwrap();
+
+    let tools = AvailableTools::with_tools(&["claude", "opencode"]);
+    let mut view = HomeView::new(Some("test".to_string()), tools).unwrap();
+    assert!(view.new_dialog.is_none());
 
     // Move cursor to the "work-project" session (grouped under "work")
     // flat_items: [Group("personal"), Session("personal-project"), Group("work"), Session("work-project"), Session("ungrouped")]
-    let work_session_idx = env
-        .view
+    let work_session_idx = view
         .flat_items
         .iter()
-        .position(|item| matches!(item, Item::Session { id, .. } if env.view.get_instance(id).map(|i| i.title.as_str()) == Some("work-project")))
+        .position(|item| matches!(item, Item::Session { id, .. } if view.get_instance(id).map(|i| i.title.as_str()) == Some("work-project")))
         .expect("work-project session should exist in flat_items");
-    env.view.cursor = work_session_idx;
-    env.view.update_selected();
+    view.cursor = work_session_idx;
+    view.update_selected();
 
-    env.view.handle_key(key(KeyCode::Char('N')));
-    let dialog = env.view.new_dialog.as_ref().expect("N should open dialog");
+    view.handle_key(key(KeyCode::Char('N')));
+    let dialog = view.new_dialog.as_ref().expect("N should open dialog");
     assert_eq!(dialog.path_value(), "/tmp/work");
     assert_eq!(dialog.group_value(), "work");
+    assert_eq!(dialog.tool_value(), "opencode");
+    assert!(dialog.yolo_value());
 }
 
 #[test]
